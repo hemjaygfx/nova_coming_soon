@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+
+import { useEffect, useRef, useState } from 'react';
 
 interface CountdownTime {
   days: number;
@@ -7,31 +8,37 @@ interface CountdownTime {
   seconds: number;
 }
 
+const CYCLE_DAYS = 30;
+const CYCLE_MS = CYCLE_DAYS * 24 * 60 * 60 * 1000;
+
 export default function CountdownTimer() {
   const [time, setTime] = useState<CountdownTime>({
-    days: 0,
+    days: CYCLE_DAYS,
     hours: 0,
     minutes: 0,
     seconds: 0,
   });
 
+  // Anchor the cycle start once when the component first mounts.
+  // Every tick measures elapsed time against this fixed point, so the
+  // countdown actually decreases instead of resetting itself each second.
+  const cycleStartRef = useRef<number>(Date.now());
+
   useEffect(() => {
     const calculateTime = () => {
-      // Set launch date to 30 days from now
-      const launchDate = new Date();
-      launchDate.setDate(launchDate.getDate() + 30);
+      const elapsed = Math.max(0, Date.now() - cycleStartRef.current);
+      // Wrapping with modulo means that once a 30-day cycle ends, it
+      // automatically restarts from 30 days again, forever, with no
+      // extra "reset" logic needed.
+      const remainderInCycle = elapsed % CYCLE_MS;
+      const distance = CYCLE_MS - remainderInCycle;
 
-      const now = new Date().getTime();
-      const distance = launchDate.getTime() - now;
-
-      if (distance > 0) {
-        setTime({
-          days: Math.floor(distance / (1000 * 60 * 60 * 24)),
-          hours: Math.floor((distance / (1000 * 60 * 60)) % 24),
-          minutes: Math.floor((distance / 1000 / 60) % 60),
-          seconds: Math.floor((distance / 1000) % 60),
-        });
-      }
+      setTime({
+        days: Math.floor(distance / (1000 * 60 * 60 * 24)),
+        hours: Math.floor((distance / (1000 * 60 * 60)) % 24),
+        minutes: Math.floor((distance / 1000 / 60) % 60),
+        seconds: Math.floor((distance / 1000) % 60),
+      });
     };
 
     calculateTime();
